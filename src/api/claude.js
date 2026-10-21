@@ -24,6 +24,9 @@ function parseAiJson(text) {
   }
 }
 
+// Active Groq default model
+const GROQ_DEFAULT_MODEL = 'qwen/qwen3.8-27b';
+
 /**
  * System prompt for the full release notes generation.
  */
@@ -89,7 +92,7 @@ Generate the structured JSON release notes now.`;
         'Authorization': `Bearer ${apiKey.trim()}`
       },
       body: JSON.stringify({
-        model: 'llama-3.3-70b-versatile',
+        model: GROQ_DEFAULT_MODEL,
         messages: [
           { role: 'system', content: FULL_SYSTEM_PROMPT },
           { role: 'user', content: userPrompt }
@@ -189,17 +192,19 @@ export async function regenerateCustomerTone({ commits, prs, tone, apiKey, endpo
 
 Tone Instruction: ${toneInstruction}
 
-Return ONLY valid JSON containing an array of changelog bullet objects. The output must be a single JSON array (not an object) with this exact shape:
-[
-  { 
-    "bullet": "string describing the customer benefit or feature in the requested tone", 
-    "evidence": { 
-      "pr": "string or null", 
-      "commit": "string", 
-      "files": number 
-    } 
-  }
-]
+Return ONLY valid JSON with this exact shape:
+{
+  "customer": [
+    { 
+      "bullet": "string describing the customer benefit or feature in the requested tone", 
+      "evidence": { 
+        "pr": "string or null", 
+        "commit": "string", 
+        "files": number 
+      } 
+    }
+  ]
+}
 
 Rules:
 - Every bullet must derive its evidence from the actual input data. Set evidence.pr to the PR number (string, e.g. "42" or null if no PR), evidence.commit to the 7-character commit SHA, and evidence.files to the number of files changed.
@@ -213,9 +218,17 @@ ${formattedCommits || 'No commits.'}
 PULL REQUESTS:
 ${formattedPRs || 'No merged PRs.'}
 
-Generate the customer bullets array in a "${tone}" tone.`;
+Generate the customer bullets in a "${tone}" tone.`;
 
   const isGroq = apiKey.trim().startsWith('gsk_');
+
+  function normalizeCustomerBullets(parsed) {
+    if (Array.isArray(parsed)) return parsed;
+    if (parsed && Array.isArray(parsed.customer)) return parsed.customer;
+    if (parsed && Array.isArray(parsed.bullets)) return parsed.bullets;
+    if (parsed && parsed.bullet) return [parsed];
+    return [];
+  }
 
   if (isGroq) {
     // --- GROQ API CALL ---
@@ -230,7 +243,7 @@ Generate the customer bullets array in a "${tone}" tone.`;
         'Authorization': `Bearer ${apiKey.trim()}`
       },
       body: JSON.stringify({
-        model: 'llama-3.3-70b-versatile',
+        model: GROQ_DEFAULT_MODEL,
         messages: [
           { role: 'system', content: systemPrompt },
           { role: 'user', content: userPrompt }
@@ -254,7 +267,8 @@ Generate the customer bullets array in a "${tone}" tone.`;
 
     const result = await response.json();
     const contentText = result.choices?.[0]?.message?.content;
-    return parseAiJson(contentText);
+    const parsed = parseAiJson(contentText);
+    return normalizeCustomerBullets(parsed);
 
   } else {
     // --- ANTHROPIC CLAUDE API CALL ---
@@ -295,6 +309,7 @@ Generate the customer bullets array in a "${tone}" tone.`;
 
     const result = await response.json();
     const contentText = result.content?.[0]?.text;
-    return parseAiJson(contentText);
+    const parsed = parseAiJson(contentText);
+    return normalizeCustomerBullets(parsed);
   }
 }

@@ -59,12 +59,28 @@ function getHeaders(token) {
 }
 
 /**
+ * Executes a GitHub API fetch with automatic fallback to unauthenticated request
+ * if the provided token returns 401 Bad credentials (e.g., expired or revoked token).
+ */
+async function fetchGithub(url, token) {
+  let headers = getHeaders(token);
+  let response = await fetch(url, { headers });
+
+  if (response.status === 401 && token) {
+    console.warn('GitHub token rejected (401 Bad credentials). Retrying as unauthenticated public request...');
+    const unauthHeaders = getHeaders('');
+    response = await fetch(url, { headers: unauthHeaders });
+  }
+
+  return response;
+}
+
+/**
  * Fetches the latest release or tag for a repository to understand the current version.
  */
 export async function fetchLatestRelease(owner, repo, token = '') {
-  const headers = getHeaders(token);
   try {
-    const response = await fetch(`https://api.github.com/repos/${owner}/${repo}/releases/latest`, { headers });
+    const response = await fetchGithub(`https://api.github.com/repos/${owner}/${repo}/releases/latest`, token);
     if (response.ok) {
       const data = await response.json();
       return data.tag_name || 'v1.0.0';
@@ -75,7 +91,7 @@ export async function fetchLatestRelease(owner, repo, token = '') {
 
   // Fallback to tags
   try {
-    const response = await fetch(`https://api.github.com/repos/${owner}/${repo}/tags?per_page=1`, { headers });
+    const response = await fetchGithub(`https://api.github.com/repos/${owner}/${repo}/tags?per_page=1`, token);
     if (response.ok) {
       const tags = await response.json();
       if (tags && tags.length > 0) {
@@ -94,8 +110,6 @@ export async function fetchLatestRelease(owner, repo, token = '') {
  * Handles rate limits elegantly by limiting detail fetches for unauthenticated requests.
  */
 export async function fetchRepoData({ owner, repo, since, until, token = '' }) {
-  const headers = getHeaders(token);
-  
   // Format dates to ISO strings if they are Date objects
   const sinceIso = since instanceof Date ? since.toISOString() : since;
   const untilIso = until instanceof Date ? until.toISOString() : until;
@@ -105,7 +119,7 @@ export async function fetchRepoData({ owner, repo, since, until, token = '' }) {
   if (sinceIso) commitsUrl += `&since=${sinceIso}`;
   if (untilIso) commitsUrl += `&until=${untilIso}`;
   
-  const commitsResponse = await fetch(commitsUrl, { headers });
+  const commitsResponse = await fetchGithub(commitsUrl, token);
   if (!commitsResponse.ok) {
     const errorData = await commitsResponse.json().catch(() => ({}));
     throw new Error(errorData.message || `Failed to fetch commits: ${commitsResponse.statusText}`);
@@ -117,9 +131,9 @@ export async function fetchRepoData({ owner, repo, since, until, token = '' }) {
   const prsUrl = `https://api.github.com/repos/${owner}/${repo}/pulls?state=closed&per_page=100`;
   let rawPRs = [];
   try {
-    const prsResponse = await fetch(prsUrl, { headers });
+    const prsResponse = await fetchGithub(prsUrl, token);
     if (prsResponse.ok) {
-      rawPRs = await prsResponse.ok ? await prsResponse.json() : [];
+      rawPRs = await prsResponse.json();
     }
   } catch (e) {
     console.warn('Could not fetch pull requests, proceeding with commits only.', e);
@@ -156,7 +170,7 @@ export async function fetchRepoData({ owner, repo, since, until, token = '' }) {
   // We can fetch details concurrently
   const detailPromises = rawCommits.slice(0, maxDetailsToFetch).map(async (commit) => {
     try {
-      const detailResponse = await fetch(`https://api.github.com/repos/${owner}/${repo}/commits/${commit.sha}`, { headers });
+      const detailResponse = await fetchGithub(`https://api.github.com/repos/${owner}/${repo}/commits/${commit.sha}`, token);
       if (detailResponse.ok) {
         return await detailResponse.json();
       }

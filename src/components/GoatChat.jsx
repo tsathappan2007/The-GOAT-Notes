@@ -128,7 +128,7 @@ Instructions:
             'Authorization': `Bearer ${apiKey.trim()}`
           },
           body: JSON.stringify({
-            model: 'llama-3.3-70b-versatile',
+            model: 'qwen/qwen3.8-27b',
             messages: [
               { role: 'system', content: systemPrompt },
               ...apiMessages
@@ -139,7 +139,15 @@ Instructions:
         });
 
         if (!response.ok) {
-          throw new Error(`Groq Error: ${response.statusText} (${response.status})`);
+          const errText = await response.text();
+          let errMsg = `Groq Error: ${response.statusText} (${response.status})`;
+          try {
+            const errJson = JSON.parse(errText);
+            if (errJson.error?.message) errMsg = errJson.error.message;
+          } catch (e) {
+            if (errText) errMsg += ` - ${errText}`;
+          }
+          throw new Error(errMsg);
         }
         const data = await response.json();
         responseText = data.choices?.[0]?.message?.content || "I'm sorry, I couldn't process that request.";
@@ -168,7 +176,15 @@ Instructions:
         });
 
         if (!response.ok) {
-          throw new Error(`Claude Error: ${response.statusText} (${response.status})`);
+          const errText = await response.text();
+          let errMsg = `Claude Error: ${response.statusText} (${response.status})`;
+          try {
+            const errJson = JSON.parse(errText);
+            if (errJson.error?.message) errMsg = errJson.error.message;
+          } catch (e) {
+            if (errText) errMsg += ` - ${errText}`;
+          }
+          throw new Error(errMsg);
         }
         const data = await response.json();
         responseText = data.content?.[0]?.text || "I'm sorry, I couldn't process that request.";
