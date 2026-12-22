@@ -84,7 +84,7 @@ Rules:
  */
 export async function generateReleaseNotes({ commits, prs, apiKey, endpoint = '' }) {
   if (!apiKey) {
-    throw new Error("API Key is missing. Please set it in the Settings panel.");
+    throw new Error("API Key is missing. Please configure VITE_ANTHROPIC_API_KEY in your environment variables.");
   }
 
   const { formattedCommits, formattedPRs } = formatRepoContext(
@@ -194,7 +194,7 @@ Generate the structured JSON release notes now.`;
  */
 export async function regenerateCustomerTone({ commits, prs, tone, apiKey, endpoint = '' }) {
   if (!apiKey) {
-    throw new Error("API Key is missing. Please set it in the Settings panel.");
+    throw new Error("API Key is missing. Please configure VITE_ANTHROPIC_API_KEY in your environment variables.");
   }
 
   const { formattedCommits, formattedPRs } = formatRepoContext(

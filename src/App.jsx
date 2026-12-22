@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { 
   Sparkles, RefreshCw, Eye, Share2, ArrowRight, AlertTriangle, Check, 
   Info, GitBranch, FileText, Calendar, BarChart3, LayoutDashboard, 
-  Trophy, Users, GraduationCap, X, Settings, Lock 
+  Trophy, Users, GraduationCap, X 
 } from 'lucide-react';
 
 // API & Utilities
@@ -48,17 +48,10 @@ export default function App() {
   const [baseData, setBaseData] = useState(null);
   const [compareData, setCompareData] = useState(null);
 
-  // State: Settings & API Credentials (persisted in LocalStorage with fallback to .env)
-  const [showSettings, setShowSettings] = useState(false);
-  const [apiKey, setApiKey] = useState(() => 
-    localStorage.getItem('anthropic_api_key') || import.meta.env.VITE_ANTHROPIC_API_KEY || ''
-  );
-  const [customEndpoint, setCustomEndpoint] = useState(() => 
-    localStorage.getItem('anthropic_custom_endpoint') || import.meta.env.VITE_CUSTOM_ENDPOINT || ''
-  );
-  const [githubPat, setGithubPat] = useState(() => 
-    localStorage.getItem('github_pat') || import.meta.env.VITE_GITHUB_PAT || ''
-  );
+  // API Credentials (configured via .env / Vercel Environment Variables)
+  const apiKey = import.meta.env.VITE_ANTHROPIC_API_KEY || '';
+  const customEndpoint = import.meta.env.VITE_CUSTOM_ENDPOINT || '';
+  const githubPat = import.meta.env.VITE_GITHUB_PAT || '';
 
   // State: Loaders & Errors
   const [isLoading, setIsLoading] = useState(false);
@@ -112,16 +105,6 @@ export default function App() {
     }
   }, []);
 
-  // Save Settings
-  const handleSaveSettings = (e) => {
-    e.preventDefault();
-    localStorage.setItem('anthropic_api_key', apiKey.trim());
-    localStorage.setItem('anthropic_custom_endpoint', customEndpoint.trim());
-    localStorage.setItem('github_pat', githubPat.trim());
-    setShowSettings(false);
-    setError('');
-  };
-
   // Workflow: Full Release Notes Generation
   const handleGenerate = async ({ owner: o, repo: r, since: s, until: u }) => {
     setIsLoading(true);
@@ -137,8 +120,7 @@ export default function App() {
     updateUrlHash(null);
 
     if (!apiKey) {
-      setError('An API Key is required to generate release notes. Please configure your Groq or Claude key in API Settings.');
-      setShowSettings(true);
+      setError('An API Key is required to generate release notes. Please configure VITE_ANTHROPIC_API_KEY in your environment variables.');
       setIsLoading(false);
       return;
     }
@@ -390,15 +372,6 @@ export default function App() {
             {/* Right Header Navigation */}
             <div className="flex items-center gap-2">
               <button
-                onClick={() => setShowSettings(true)}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[10px] font-extrabold uppercase tracking-wider dark:bg-slate-900/85 bg-slate-100 hover:bg-slate-200 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-850 text-slate-800 dark:text-slate-200 cursor-pointer transition-all shadow-sm"
-                title="Configure API keys and GitHub token"
-              >
-                <Settings size={12} className="text-amber-500" />
-                <span>API Settings</span>
-              </button>
-
-              <button
                 onClick={() => setIsAboutOpen(true)}
                 className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[10px] font-extrabold uppercase tracking-wider dark:bg-slate-900/85 bg-slate-100 hover:bg-slate-200 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-850 text-slate-800 dark:text-slate-200 cursor-pointer transition-all shadow-sm"
               >
@@ -430,20 +403,12 @@ export default function App() {
 
           {/* Error Message */}
           {error && (
-            <div className="p-4 rounded-2xl bg-rose-50/5 dark:bg-rose-950/10 border border-rose-500/20 dark:border-rose-900/30 text-rose-700 dark:text-rose-400 text-xs flex items-start justify-between gap-2.5 select-none">
-              <div className="flex items-start gap-2.5">
-                <AlertTriangle size={16} className="shrink-0 mt-0.5" />
-                <div>
-                  <h4 className="font-bold uppercase tracking-wider dark:text-rose-300 text-rose-700">Execution Error</h4>
-                  <p className="dark:text-slate-300 text-slate-700 mt-0.5">{error}</p>
-                </div>
+            <div className="p-4 rounded-2xl bg-rose-50/5 dark:bg-rose-950/10 border border-rose-500/20 dark:border-rose-900/30 text-rose-700 dark:text-rose-400 text-xs flex items-start gap-2.5 select-none">
+              <AlertTriangle size={16} className="shrink-0 mt-0.5" />
+              <div>
+                <h4 className="font-bold uppercase tracking-wider dark:text-rose-300 text-rose-700">Execution Error</h4>
+                <p className="dark:text-slate-300 text-slate-700 mt-0.5">{error}</p>
               </div>
-              <button
-                onClick={() => setShowSettings(true)}
-                className="px-2.5 py-1 rounded-lg text-[10px] font-bold uppercase tracking-wider bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/30 text-rose-400 cursor-pointer transition-all shrink-0"
-              >
-                Open Settings
-              </button>
             </div>
           )}
 
@@ -655,101 +620,6 @@ export default function App() {
           apiKey={apiKey}
           customEndpoint={customEndpoint}
         />
-
-        {/* Settings Modal */}
-        {showSettings && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm animate-in fade-in duration-150">
-            <div className="w-full max-w-md bg-slate-950 rounded-2xl border border-slate-800 shadow-2xl p-6 relative">
-              <button
-                onClick={() => setShowSettings(false)}
-                className="absolute top-4 right-4 text-slate-400 hover:text-white transition-colors cursor-pointer"
-              >
-                <X size={18} />
-              </button>
-              
-              <div className="flex items-center gap-2 mb-4">
-                <Settings size={18} className="text-amber-500" />
-                <h3 className="text-sm font-bold uppercase tracking-wider text-slate-100">API Configuration</h3>
-              </div>
-
-              <form onSubmit={handleSaveSettings} className="space-y-4">
-                {/* API Key */}
-                <div className="flex flex-col gap-1">
-                  <label className="text-[10px] uppercase font-bold tracking-wider text-slate-400 flex items-center justify-between">
-                    <span>API Key (Groq or Claude)</span>
-                    <span className="text-[9px] text-amber-400 font-mono flex items-center gap-1 font-bold">
-                      <Lock size={10} /> LocalStorage
-                    </span>
-                  </label>
-                  <input
-                    type="password"
-                    value={apiKey}
-                    onChange={(e) => setApiKey(e.target.value)}
-                    placeholder="Paste gsk_... (Groq) or sk-ant-... (Claude)"
-                    className="w-full px-3 py-2 rounded-lg bg-slate-900 border border-slate-800 text-slate-200 placeholder-slate-600 text-xs focus:border-amber-500 outline-none font-medium"
-                    required
-                  />
-                  <span className="text-[9px] text-slate-400 mt-0.5 leading-normal font-medium">
-                    * Groq keys start with <code className="text-amber-400">gsk_</code> (free fast inference). Claude keys start with <code className="text-amber-400">sk-ant-</code>.
-                  </span>
-                </div>
-
-                {/* Custom API Endpoint */}
-                <div className="flex flex-col gap-1">
-                  <label className="text-[10px] uppercase font-bold tracking-wider text-slate-400 flex items-center gap-1">
-                    <span>Custom API Endpoint (CORS Proxy)</span>
-                    <span className="text-[9px] text-slate-500">(Optional)</span>
-                  </label>
-                  <input
-                    type="text"
-                    value={customEndpoint}
-                    onChange={(e) => setCustomEndpoint(e.target.value)}
-                    placeholder="e.g. https://your-cors-proxy.com/messages"
-                    className="w-full px-3 py-2 rounded-lg bg-slate-900 border border-slate-800 text-slate-200 placeholder-slate-600 text-xs focus:border-amber-500 outline-none font-mono"
-                  />
-                  <span className="text-[9px] text-slate-500 mt-0.5">
-                    Bypasses browser CORS headers if calling Anthropic directly from the browser.
-                  </span>
-                </div>
-
-                {/* GitHub PAT */}
-                <div className="flex flex-col gap-1">
-                  <label className="text-[10px] uppercase font-bold tracking-wider text-slate-400 flex items-center gap-1">
-                    <span>GitHub Access Token (PAT)</span>
-                    <span className="text-[9px] text-slate-500">(Optional)</span>
-                  </label>
-                  <input
-                    type="password"
-                    value={githubPat}
-                    onChange={(e) => setGithubPat(e.target.value)}
-                    placeholder="Paste ghp_... (Optional, leave empty for public repos)"
-                    className="w-full px-3 py-2 rounded-lg bg-slate-900 border border-slate-800 text-slate-200 placeholder-slate-600 text-xs focus:border-amber-500 outline-none font-medium"
-                  />
-                  <span className="text-[9px] text-slate-500 mt-0.5">
-                    Optional. Increases rate limits from 60 to 5,000 req/hr and enables access to private repos.
-                  </span>
-                </div>
-
-                {/* Action Buttons */}
-                <div className="flex items-center justify-end gap-2 pt-3 border-t border-slate-900">
-                  <button
-                    type="button"
-                    onClick={() => setShowSettings(false)}
-                    className="px-4 py-2 rounded-xl text-xs font-semibold bg-slate-900 hover:bg-slate-800 border border-slate-800 text-slate-400 cursor-pointer transition-colors"
-                  >
-                    Cancel
-                  </button>
-                  <button
-                    type="submit"
-                    className="px-4 py-2 rounded-xl text-xs font-semibold bg-amber-500 hover:bg-amber-400 text-black font-bold cursor-pointer transition-colors"
-                  >
-                    Save Settings
-                  </button>
-                </div>
-              </form>
-            </div>
-          </div>
-        )}
 
         {/* Footer */}
         <footer className="border-t border-slate-200 dark:border-slate-900 py-8 text-center text-[10px] font-bold text-slate-400 dark:text-slate-600 mt-auto select-none uppercase tracking-widest flex flex-col items-center gap-2">

@@ -97,7 +97,7 @@ Instructions:
     if (!apiKey) {
       setMessages(prev => [...prev, { 
         role: 'assistant', 
-        content: "I need an API key to answer your questions. Please configure your Groq or Anthropic API key by clicking 'API Settings' in the top right." 
+        content: "I need an API key to answer your questions. Please configure VITE_ANTHROPIC_API_KEY in the environment variables." 
       }]);
       setIsLoading(false);
       return;
