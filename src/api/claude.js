@@ -24,8 +24,37 @@ function parseAiJson(text) {
   }
 }
 
-// Active Groq default model
-const GROQ_DEFAULT_MODEL = 'qwen/qwen3.8-27b';
+// Active Groq default model (exported so GoatChat stays in sync)
+export const GROQ_DEFAULT_MODEL = 'openai/gpt-oss-120b';
+
+// Cap prompt size so large repos (e.g. 100 commits/PRs) stay within Groq's 8,000 TPM free-tier limit
+const MAX_PROMPT_COMMITS = 35;
+const MAX_PROMPT_PRS = 25;
+
+function formatRepoContext(commits, prs, emptyCommitsMsg, emptyPrsMsg) {
+  const slicedCommits = commits.slice(0, MAX_PROMPT_COMMITS);
+  const slicedPrs = prs.slice(0, MAX_PROMPT_PRS);
+
+  const formattedCommits = slicedCommits.map(c =>
+    `- Commit ${c.sha}: "${c.message}" by ${c.author} on ${c.date ? c.date.split('T')[0] : 'N/A'} (${c.filesChanged} files changed)${c.prNumber ? ` [PR #${c.prNumber}]` : ''}`
+  ).join('\n');
+
+  const formattedPRs = slicedPrs.map(p =>
+    `- PR #${p.number}: "${p.title}" by ${p.author} (Merged on ${p.mergedAt ? p.mergedAt.split('T')[0] : 'N/A'})${p.mergeCommitSha ? ` [Commit ${p.mergeCommitSha}]` : ''}`
+  ).join('\n');
+
+  const commitNote = commits.length > MAX_PROMPT_COMMITS
+    ? `\n(Showing ${MAX_PROMPT_COMMITS} of ${commits.length} commits)`
+    : '';
+  const prNote = prs.length > MAX_PROMPT_PRS
+    ? `\n(Showing ${MAX_PROMPT_PRS} of ${prs.length} merged PRs)`
+    : '';
+
+  return {
+    formattedCommits: (formattedCommits || emptyCommitsMsg) + commitNote,
+    formattedPRs: (formattedPRs || emptyPrsMsg) + prNote
+  };
+}
 
 /**
  * System prompt for the full release notes generation.
@@ -58,14 +87,12 @@ export async function generateReleaseNotes({ commits, prs, apiKey, endpoint = ''
     throw new Error("API Key is missing. Please set it in the Settings panel.");
   }
 
-  // Format data for the AI
-  const formattedCommits = commits.map(c => 
-    `- Commit ${c.sha}: "${c.message}" by ${c.author} on ${c.date ? c.date.split('T')[0] : 'N/A'} (${c.filesChanged} files changed)${c.prNumber ? ` [PR #${c.prNumber}]` : ''}`
-  ).join('\n');
-
-  const formattedPRs = prs.map(p => 
-    `- PR #${p.number}: "${p.title}" by ${p.author} (Merged on ${p.mergedAt ? p.mergedAt.split('T')[0] : 'N/A'})${p.mergeCommitSha ? ` [Commit ${p.mergeCommitSha}]` : ''}`
-  ).join('\n');
+  const { formattedCommits, formattedPRs } = formatRepoContext(
+    commits,
+    prs,
+    'No commits in this range.',
+    'No merged PRs in this range.'
+  );
 
   const userPrompt = `Here are the commits and pull requests for this release:
 
@@ -170,14 +197,12 @@ export async function regenerateCustomerTone({ commits, prs, tone, apiKey, endpo
     throw new Error("API Key is missing. Please set it in the Settings panel.");
   }
 
-  // Format data for the AI
-  const formattedCommits = commits.map(c => 
-    `- Commit ${c.sha}: "${c.message}" by ${c.author} on ${c.date ? c.date.split('T')[0] : 'N/A'} (${c.filesChanged} files changed)${c.prNumber ? ` [PR #${c.prNumber}]` : ''}`
-  ).join('\n');
-
-  const formattedPRs = prs.map(p => 
-    `- PR #${p.number}: "${p.title}" by ${p.author} (Merged on ${p.mergedAt ? p.mergedAt.split('T')[0] : 'N/A'})${p.mergeCommitSha ? ` [Commit ${p.mergeCommitSha}]` : ''}`
-  ).join('\n');
+  const { formattedCommits, formattedPRs } = formatRepoContext(
+    commits,
+    prs,
+    'No commits.',
+    'No merged PRs.'
+  );
 
   let toneInstruction = "";
   if (tone === "Non-technical") {

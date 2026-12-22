@@ -1,5 +1,6 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { MessageSquare, X, Send, Sparkles, AlertCircle } from 'lucide-react';
+import { GROQ_DEFAULT_MODEL } from '../api/claude';
 
 /**
  * GoatChat Component
@@ -128,7 +129,7 @@ Instructions:
             'Authorization': `Bearer ${apiKey.trim()}`
           },
           body: JSON.stringify({
-            model: 'qwen/qwen3.8-27b',
+            model: GROQ_DEFAULT_MODEL,
             messages: [
               { role: 'system', content: systemPrompt },
               ...apiMessages
